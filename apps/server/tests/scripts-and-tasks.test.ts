@@ -304,7 +304,18 @@ describe("acceptance scripts and v1 tasks", () => {
         const refused = await decide(app, payment.id, "approved");
         expect(refused.task.state).toBe("blocked");
         expect(refused.task.blockedReason).toContain(PAYMENT_REFUSAL_MESSAGE);
+        expect(refused.approval.status).toBe("failed");
+        expect(refused.approval.auditLogId).toEqual(expect.any(String));
+        expect(refused.auditEntry).toEqual(
+          expect.objectContaining({
+            id: refused.approval.auditLogId,
+            status: "blocked",
+            mutated: false,
+            toolName: "browser_submit_confirmation",
+          }),
+        );
         const paymentAudit = auditByTool((await app.detail(taskId)).auditLog, "browser_submit_confirmation");
+        expect(paymentAudit.id).toBe(refused.approval.auditLogId);
         expect(paymentAudit.mutated).toBe(false);
         expect(paymentAudit.status).toBe("blocked");
         expect(paymentAudit.errorMessage).toBe(PAYMENT_REFUSAL_MESSAGE);
@@ -621,7 +632,11 @@ describe("acceptance scripts and v1 tasks", () => {
         expect(saved.body.content).toContain("- **Home city:** Austin");
         const onDisk = await readFile(path.join(app.dataDir, "memory", app.user.id, "preferences.md"), "utf8");
         expect(onDisk).toBe(saved.body.content);
-        expect((await app.detail(taskId)).task.state).toBe("done");
+        const detail = await app.detail(taskId);
+        expect(detail.task.state).toBe("done");
+        const preferenceAudit = auditByTool(detail.auditLog, "update_preference");
+        expect(preferenceAudit.argsRedacted.key).toBe("Usual airlines");
+        expect(preferenceAudit.argsRedacted.value).toBe("Delta, JetBlue");
       },
     );
   });
@@ -698,10 +713,50 @@ describe("acceptance scripts and v1 tasks", () => {
         },
       },
       async (app) => {
-        expect(redactArgs({ password, nested: { apiKey: "abcd", note: "keep" }, items: [{ cvv: "123" }] })).toEqual({
+        expect(
+          redactArgs({
+            key: "Usual airlines",
+            password,
+            apiKey: "abcd",
+            access_token: "access-token-should-hide",
+            cardNumber: "4242424242424242",
+            nested: { apiKey: "abcd", note: "keep" },
+            items: [{ cvv: "123" }],
+            api_key: "k",
+            private_key: "k",
+            privateKey: "k",
+            secret_key: "k",
+            secretKey: "k",
+            access_key: "k",
+            accessKey: "k",
+            encryption_key: "k",
+            encryptionKey: "k",
+            client_key: "k",
+            clientKey: "k",
+            signing_key: "k",
+            signingKey: "k",
+          }),
+        ).toEqual({
+          key: "Usual airlines",
           password: "[REDACTED]",
+          apiKey: "[REDACTED]",
+          access_token: "[REDACTED]",
+          cardNumber: "[REDACTED]",
           nested: { apiKey: "[REDACTED]", note: "keep" },
           items: [{ cvv: "[REDACTED]" }],
+          api_key: "[REDACTED]",
+          private_key: "[REDACTED]",
+          privateKey: "[REDACTED]",
+          secret_key: "[REDACTED]",
+          secretKey: "[REDACTED]",
+          access_key: "[REDACTED]",
+          accessKey: "[REDACTED]",
+          encryption_key: "[REDACTED]",
+          encryptionKey: "[REDACTED]",
+          client_key: "[REDACTED]",
+          clientKey: "[REDACTED]",
+          signing_key: "[REDACTED]",
+          signingKey: "[REDACTED]",
         });
 
         const created = await app.api<{ credential: Record<string, unknown> }>("POST", "/api/credentials", {

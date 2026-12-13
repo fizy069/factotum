@@ -2,7 +2,13 @@
 import type { AuditLogEntry, AuditStatus, Channel, ChannelOutboundEvent } from "@personal-assistant/shared";
 import type { AppStore } from "../db/store.js";
 
-const SENSITIVE_KEY = /pass|secret|token|auth|cookie|card|cvv|cvc|ssn|key|credential/i;
+/**
+ * Secret-bearing argument names. Bare `key` is the preference name on
+ * `update_preference` and must stay visible. Compound names such as `api_key`
+ * and `apiKey` still match through the `key` alternative.
+ */
+const SENSITIVE_KEY =
+  /^(?!key$)(?=.*(?:pass|secret|token|auth|cookie|card|cvv|cvc|ssn|credential|key)).+/i;
 
 export function redactArgs(input: unknown): Record<string, unknown> {
   if (Array.isArray(input)) {

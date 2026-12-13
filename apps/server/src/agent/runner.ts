@@ -290,9 +290,13 @@ export class TaskAgentRunner {
           `I could not finish that approved action. "${message}". ${action}`,
           { approvalId: approval.id },
         );
+        const updated = this.deps.store.getApproval(approval.id);
+        if (updated?.auditLogId) {
+          auditEntry = this.deps.store.getAuditEntry(updated.auditLogId) ?? undefined;
+        }
         const latest = await this.publishApproval(params.userId, approval.id);
         return {
-          approval: latest ?? approval,
+          approval: updated ?? latest ?? approval,
           ...(auditEntry ? { auditEntry } : {}),
           task: blocked ?? task,
         };
