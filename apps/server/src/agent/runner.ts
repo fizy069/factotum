@@ -29,6 +29,7 @@ import { GoogleApiError, GoogleAuthError } from "../google/types.js";
 import type { PreferencesStore } from "../memory/preferences.js";
 import type { ReminderScheduler } from "../reminders/scheduler.js";
 import { ApprovedActionExecutor, PAYMENT_REFUSAL_MESSAGE } from "./executor.js";
+import { OLLAMA_PROVIDER_ID, registerOllamaProvider } from "./ollama.js";
 import { buildSystemPrompt } from "./system-prompt.js";
 import { createTaskTools, type TaskToolContext } from "./tools.js";
 
@@ -84,8 +85,25 @@ export function createDefaultPiSessionFactory(config: ServerConfig): PiSessionFa
 
   const getRuntime = (): Promise<ModelRuntime> => {
     if (!runtimePromise) {
-      runtimePromise = ModelRuntime.create({ allowModelNetwork: false })
+      const agentDir = path.join(config.dataDir, "pi-agent");
+      // Ollama is keyless. Keep its Pi credential file in the server data dir so a
+      // missing ~/.pi directory cannot fail the request.
+      if (config.piProvider === OLLAMA_PROVIDER_ID) mkdirSync(agentDir, { recursive: true });
+      runtimePromise = ModelRuntime.create({
+        allowModelNetwork: false,
+        ...(config.piProvider === OLLAMA_PROVIDER_ID
+          ? { authPath: path.join(agentDir, "auth.json"), modelsPath: null }
+          : {}),
+      })
         .then(async (runtime) => {
+          if (config.piProvider === OLLAMA_PROVIDER_ID) {
+            await registerOllamaProvider(runtime, {
+              baseUrl: config.ollamaBaseUrl,
+              modelId: config.piModel,
+              apiKey: apiKeyFromEnv(OLLAMA_PROVIDER_ID),
+            });
+            return runtime;
+          }
           const apiKey = apiKeyFromEnv(config.piProvider);
           if (apiKey) await runtime.setRuntimeApiKey(config.piProvider, apiKey);
           return runtime;
@@ -102,9 +120,11 @@ export function createDefaultPiSessionFactory(config: ServerConfig): PiSessionFa
     const runtime = await getRuntime();
     const model = runtime.getModel(config.piProvider, config.piModel);
     if (!model) {
-      throw new Error(
-        `Pi model "${config.piProvider}/${config.piModel}" is not available. Set PI_PROVIDER and PI_MODEL to a model in the Pi catalog.`,
-      );
+      const hint =
+        config.piProvider === OLLAMA_PROVIDER_ID
+          ? `Pull it with \`ollama pull ${config.piModel}\` and retry.`
+          : "Set PI_PROVIDER and PI_MODEL to a model in the Pi catalog.";
+      throw new Error(`Pi model "${config.piProvider}/${config.piModel}" is not available. ${hint}`);
     }
     if (!runtime.hasConfiguredAuth(config.piProvider)) {
       const auth = await runtime.getAuth(config.piProvider).catch(() => undefined);
@@ -679,6 +699,9 @@ function userActionForFailure(error: unknown): string {
   }
   if (requiresReconnect(error)) return "Reconnect Google in Settings, then ask me to retry.";
   const message = errorMessage(error);
+  if (/ollama/i.test(message)) {
+    return "Start Ollama, pull the configured model, and send the message again.";
+  }
   if (/api key/i.test(message) || /PI_PROVIDER|PI_MODEL|not available/i.test(message)) {
     return "Set the provider API key and model, then send the message again.";
   }

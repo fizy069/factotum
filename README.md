@@ -13,7 +13,14 @@ npm install
 cp .env.example .env
 ```
 
-In `.env`, set the LLM key that matches `PI_PROVIDER` (default `anthropic`): `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, or `GEMINI_API_KEY`.
+In `.env`, set `PI_PROVIDER` and `PI_MODEL`.
+
+- Cloud providers need the matching key: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, or `GEMINI_API_KEY`. The default is `anthropic` / `claude-sonnet-4-6`.
+- Local Ollama: set `PI_PROVIDER=ollama` and `PI_MODEL` to an installed model, for example `qwen3:4b`. Ollama listens on `http://127.0.0.1:11434` unless `OLLAMA_BASE_URL` says otherwise. Ollama's default context is 4096 tokens, which fits short turns. For longer tasks, set `OLLAMA_CONTEXT_LENGTH=32768` before starting Ollama, or set `PARAMETER num_ctx` in a Modelfile.
+
+```bash
+ollama pull qwen3:4b
+```
 
 Set Google OAuth: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and redirect URI `http://localhost:3001/api/google/callback`.
 

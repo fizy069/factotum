@@ -37,6 +37,8 @@ export interface ServerConfig {
   encryptionKey: Buffer;
   piProvider: string;
   piModel: string;
+  /** Ollama server root, used when `piProvider` is `ollama`. */
+  ollamaBaseUrl: string;
   googleClientId: string;
   googleClientSecret: string;
   googleRedirectUri: string;
@@ -62,8 +64,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     dbPath: resolveDbPath(dataDir, env.DB_PATH),
     sessionSecret: readSessionSecret(env.SESSION_SECRET),
     encryptionKey: readEncryptionKey(env.ENCRYPTION_KEY),
-    piProvider: readString(env.PI_PROVIDER, "anthropic"),
+    piProvider: normalizeProvider(readString(env.PI_PROVIDER, "anthropic")),
     piModel: readString(env.PI_MODEL, "claude-sonnet-4-6"),
+    ollamaBaseUrl: readHttpUrl(env.OLLAMA_BASE_URL, "http://127.0.0.1:11434", "OLLAMA_BASE_URL"),
     googleClientId: readString(env.GOOGLE_CLIENT_ID, ""),
     googleClientSecret: readString(env.GOOGLE_CLIENT_SECRET, ""),
     googleRedirectUri: readString(
@@ -84,6 +87,24 @@ function readString(value: string | undefined, fallback: string): string {
   if (value === undefined) return fallback;
   const trimmed = value.trim();
   return trimmed === "" ? fallback : trimmed;
+}
+
+function normalizeProvider(value: string): string {
+  return value.toLowerCase() === "ollama" ? "ollama" : value;
+}
+
+function readHttpUrl(value: string | undefined, fallback: string, name: string): string {
+  const raw = stripTrailingSlash(readString(value, fallback));
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error(`${name} must be an absolute http(s) URL.`);
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    throw new Error(`${name} must be an absolute http(s) URL.`);
+  }
+  return raw;
 }
 
 function readOptional(value: string | undefined): string | undefined {

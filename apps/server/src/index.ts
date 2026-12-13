@@ -34,7 +34,11 @@ async function main(): Promise<void> {
 
   const googleStatus = googleOAuth.isConfigured() ? "configured" : "not configured";
   console.log(`Personal assistant API listening on http://0.0.0.0:${config.port}`);
-  console.log(`Pi provider ${config.piProvider}, model ${config.piModel}`);
+  const modelLine =
+    config.piProvider === "ollama"
+      ? `Pi provider ollama, model ${config.piModel}, endpoint ${config.ollamaBaseUrl}`
+      : `Pi provider ${config.piProvider}, model ${config.piModel}`;
+  console.log(modelLine);
   console.log(`Google OAuth ${googleStatus}`);
 }
 
