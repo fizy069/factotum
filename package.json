@@ -1,0 +1,20 @@
+{
+  "name": "personal-assistant",
+  "private": true,
+  "version": "0.0.0",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:server": "npm run dev -w @personal-assistant/server",
+    "dev:app": "npm run dev -w @personal-assistant/app",
+    "dev:web": "npm run web -w @personal-assistant/app",
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present"
+  }
+}

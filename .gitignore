@@ -1,0 +1,11 @@
+node_modules
+dist
+.expo
+data/
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.local
+coverage/
+*.tsbuildinfo
