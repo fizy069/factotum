@@ -11,7 +11,7 @@
   ],
   "scripts": {
     "dev:server": "npm run dev -w @personal-assistant/server",
-    "dev:app": "npm run dev -w @personal-assistant/app",
+    "dev:app": "npm run start -w @personal-assistant/app",
     "dev:web": "npm run web -w @personal-assistant/app",
     "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
